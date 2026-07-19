@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#151C1E">
+<title>Spur – jede Entscheidung legt eine Spur</title>
+<style>
+:root{
+  --ink:#0E1416;
+  --dunkel:#151C1E;
+  --dunkel-2:#1E282A;
+  --hell:#EDE9E0;
+  --hell-2:#DFDACE;
+  --luege:#B5533F;
+  --wahrheit:#1F6F5C;
+  --gedaempft:#8C9A98;
+  --rand:rgba(237,233,224,.14);
+
+  --bg:var(--dunkel);
+  --fg:var(--hell);
+  --leise:var(--gedaempft);
+  --flaeche:rgba(237,233,224,.06);
+  --akzent:var(--luege);
+
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+}
+body[data-phase="hell"]{
+  --bg:var(--hell);
+  --fg:var(--ink);
+  --leise:#6E7A75;
+  --flaeche:rgba(14,20,22,.05);
+  --rand:rgba(14,20,22,.14);
+  --akzent:var(--wahrheit);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--fg);
+  font-family:var(--sans);font-size:17px;line-height:1.5;
+  transition:background 900ms ease,color 900ms ease;
+  overscroll-behavior:none;
+}
+#app{
+  min-height:100%;min-height:100dvh;
+  display:flex;flex-direction:column;
+  padding:max(18px,env(safe-area-inset-top)) 20px max(18px,env(safe-area-inset-bottom));
+  max-width:520px;margin:0 auto;
+}
+
+/* Kopf mit Kreislauf-Ring */
+header{display:flex;align-items:center;gap:14px;min-height:52px}
+header .meta{flex:1;min-width:0}
+.eyebrow{
+  font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--leise);font-weight:600;
+}
+.stationsname{font-size:14px;color:var(--fg);opacity:.85;margin-top:1px}
+#ring{width:46px;height:46px;flex:none;overflow:visible}
+#ring .knoten{transition:transform 900ms cubic-bezier(.6,0,.2,1)}
+#ring circle{transition:fill 400ms ease,r 400ms ease}
+#ring .bahn{transition:opacity 700ms ease}
+.textbtn{
+  background:none;border:0;color:var(--leise);font:inherit;font-size:14px;
+  padding:8px 2px;cursor:pointer;text-decoration:underline;text-underline-offset:4px;
+  text-decoration-color:var(--rand);
+}
+
+main{flex:1;display:flex;flex-direction:column;justify-content:center;padding:26px 0}
+.szene{animation:auf 420ms cubic-bezier(.2,.7,.3,1) both}
+@keyframes auf{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+h1{
+  font-family:var(--serif);font-weight:400;font-size:30px;line-height:1.22;
+  letter-spacing:-.01em;margin:10px 0 0;
+}
+h1 em{font-style:italic;color:var(--akzent)}
+.hinweis{color:var(--leise);font-size:15px;margin:12px 0 0}
+
+/* Chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{
+  font:inherit;font-size:15px;color:var(--fg);
+  background:var(--flaeche);border:1px solid var(--rand);border-radius:999px;
+  padding:10px 15px;cursor:pointer;transition:all 160ms ease;
+}
+.chip[aria-pressed="true"]{
+  background:var(--akzent);border-color:var(--akzent);color:#FFF8F2;
+}
+input[type=text],textarea{
+  width:100%;margin-top:18px;background:transparent;color:var(--fg);
+  border:0;border-bottom:1px solid var(--rand);
+  font-family:var(--serif);font-size:20px;padding:10px 0;resize:none;
+}
+input:focus,textarea:focus{outline:none;border-bottom-color:var(--akzent)}
+input::placeholder,textarea::placeholder{color:var(--leise);opacity:.7}
+
+/* Satzkarten (Lüge / Wahrheit) */
+.satz{
+  font-family:var(--serif);font-size:21px;line-height:1.35;
+  border-left:2px solid var(--akzent);padding:4px 0 4px 16px;margin-top:20px;
+}
+.satz.luege{font-style:italic;opacity:.75}
+.quelle{display:block;font-family:var(--sans);font-size:12px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--leise);margin-top:10px}
+.verse{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.verse button{
+  text-align:left;font:inherit;background:var(--flaeche);border:1px solid var(--rand);
+  border-radius:14px;padding:14px 16px;color:var(--fg);cursor:pointer;
+  font-family:var(--serif);font-size:17px;line-height:1.35;transition:all 160ms ease;
+}
+.verse button[aria-pressed="true"]{border-color:var(--akzent);background:rgba(31,111,92,.10)}
+
+/* Atem */
+.atemfeld{display:flex;flex-direction:column;align-items:center;gap:26px;margin-top:26px}
+.atem{
+  width:190px;height:190px;border-radius:50%;
+  border:1px solid var(--rand);background:var(--flaeche);
+  display:grid;place-items:center;
+  font-size:15px;color:var(--leise);letter-spacing:.05em;
+  transform:scale(.62);transition:transform 4000ms cubic-bezier(.4,0,.4,1);
+}
+.atem.ein{transform:scale(1)}
+.atem.aus{transform:scale(.62);transition-duration:6000ms}
+
+/* Timer */
+.timer{font-family:var(--serif);font-size:64px;text-align:center;margin-top:30px;
+  font-variant-numeric:tabular-nums}
+
+/* Liste / Auswertung */
+.liste{margin-top:22px;display:flex;flex-direction:column;gap:2px}
+.zeile{display:flex;justify-content:space-between;gap:14px;padding:12px 0;
+  border-bottom:1px solid var(--rand);font-size:15px}
+.zeile span:last-child{color:var(--leise);flex:none}
+.zahl{font-family:var(--serif);font-size:46px;line-height:1}
+
+footer{display:flex;flex-direction:column;gap:10px}
+.weiter{
+  width:100%;font:inherit;font-size:17px;font-weight:600;
+  background:var(--fg);color:var(--bg);border:0;border-radius:16px;
+  padding:17px;cursor:pointer;transition:opacity 200ms ease,transform 120ms ease;
+}
+.weiter:active{transform:scale(.985)}
+.weiter:disabled{opacity:.3}
+.weiter.stark{background:var(--wahrheit);color:#F3FBF7}
+button:focus-visible,input:focus-visible{outline:2px solid var(--akzent);outline-offset:3px}
+
+.melden{
+  width:100%;font:inherit;font-size:15px;margin-top:22px;
+  background:transparent;border:1px dashed var(--rand);border-radius:14px;
+  padding:14px;color:var(--leise);cursor:pointer;transition:all 160ms ease;
+}
+.melden:active{transform:scale(.99)}
+.gruppe{font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--leise);font-weight:600;margin-top:26px}
+.gruppe + .chips,.gruppe + .verse{margin-top:10px}
+.chip.eigen{border-color:var(--akzent);border-style:solid}
+.start-optionen{display:flex;flex-direction:column;gap:10px;margin-top:30px}
+.start-optionen button{
+  display:flex;align-items:center;gap:14px;text-align:left;font:inherit;
+  background:var(--flaeche);border:1px solid var(--rand);border-radius:18px;
+  padding:18px;color:var(--fg);cursor:pointer;transition:all 160ms ease;
+}
+.start-optionen button:active{transform:scale(.99)}
+.punkt{width:11px;height:11px;border-radius:50%;flex:none}
+.start-optionen b{font-weight:600;display:block}
+.start-optionen small{color:var(--leise);font-size:14px}
+
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:1ms!important;transition-duration:1ms!important}
+}
+</style>
+</head>
+<body data-phase="dunkel">
+<div id="app">
+  <header>
+    <svg id="ring" viewBox="-60 -60 120 120" aria-hidden="true">
+      <path class="bahn kreis" d="" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="1.5"/>
+      <path class="bahn linie" d="M -50 0 L 50 0" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="1.5" opacity="0"/>
+      <g id="knoten"></g>
+    </svg>
+    <div class="meta">
+      <div class="eyebrow" id="eyebrow">Kreislauf</div>
+      <div class="stationsname" id="station">Wo stehst du gerade?</div>
+    </div>
+    <button class="textbtn" id="abbrechen" hidden>Zurück</button>
+  </header>
+
+  <main id="buehne"></main>
+
+  <footer>
+    <button class="weiter" id="weiter" hidden></button>
+    <button class="textbtn" id="ueberspringen" hidden></button>
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- Speicher: Artefakt-Speicher → localStorage → Arbeitsspeicher ---------- */
+const Speicher = (() => {
+  const mem = {};
+  async function lesen(key, standard){
+    try{
+      if (window.storage && window.storage.get){
+        const r = await window.storage.get(key); return r ? JSON.parse(r.value) : standard;
+      }
+      const r = localStorage.getItem(key); return r ? JSON.parse(r) : standard;
+    }catch(e){ return (key in mem) ? mem[key] : standard; }
+  }
+  async function schreiben(key, daten){
+    mem[key] = daten;
+    try{
+      if (window.storage && window.storage.set){ await window.storage.set(key, JSON.stringify(daten)); return; }
+      localStorage.setItem(key, JSON.stringify(daten));
+    }catch(e){ /* nur im Arbeitsspeicher */ }
+  }
+  return {lesen, schreiben};
+})();
+const K_EINTRAEGE = "spur.eintraege", K_PARTNER = "spur.partner";
+
+/* ---------- Inhalte ---------- */
+const STATIONEN = ["Eingang","Überzeugung","Gedanke","Gefühl","Handlung","Ergebnis","Gewohnheit"];
+
+const AUSLOESER = ["Bildschirm","Allein zu Hause","Stress","Müdigkeit","Konflikt","Langeweile",
+  "Zurückgewiesen","Nachts wach","Hunger","Erfolgsdruck"];
+
+const LUEGEN = [
+  {t:"Ich bin nicht genug.", v:["r8_1","eph2_10"]},
+  {t:"Niemand hält mich aus, wenn er mich kennt.", v:["r8_39","ps34_19"]},
+  {t:"Ich schaffe das sowieso nie.", v:["k10_13","phil4_13"]},
+  {t:"Ich brauche das jetzt.", v:["ps23_1","k10_13"]},
+  {t:"Einmal noch ist egal.", v:["r12_2","kor10_5"]},
+  {t:"Ich bin allein damit.", v:["hebr13_5","jos1_9"]},
+  {t:"Ich habe es verdient.", v:["ps23_1","eph2_10"]},
+  {t:"Es ist zu spät für mich.", v:["joh1_9","r8_1"]}
+];
+
+const VERSE = {
+  r8_1:    {t:"So gibt es nun keine Verdammnis für die, die in Christus Jesus sind.", q:"Römer 8,1"},
+  r12_2:   {t:"Lasst euch verwandeln durch die Erneuerung eures Sinnes.", q:"Römer 12,2"},
+  kor10_5: {t:"Wir nehmen jeden Gedanken gefangen unter den Gehorsam Christi.", q:"2. Korinther 10,5"},
+  k10_13:  {t:"Gott ist treu und schafft mit der Versuchung auch den Ausweg.", q:"1. Korinther 10,13"},
+  hebr13_5:{t:"Ich will dich nicht verlassen noch von dir weichen.", q:"Hebräer 13,5"},
+  ps23_1:  {t:"Der HERR ist mein Hirte, mir wird nichts mangeln.", q:"Psalm 23,1"},
+  jos1_9:  {t:"Sei getrost und unverzagt, der HERR ist mit dir.", q:"Josua 1,9"},
+  r8_39:   {t:"Nichts kann uns scheiden von der Liebe Gottes.", q:"Römer 8,39"},
+  joh1_9:  {t:"Wenn wir unsere Sünden bekennen, ist er treu und vergibt.", q:"1. Johannes 1,9"},
+  eph2_10: {t:"Wir sind sein Werk, geschaffen in Christus Jesus.", q:"Epheser 2,10"},
+  ps34_19: {t:"Der HERR ist nahe denen, die zerbrochenen Herzens sind.", q:"Psalm 34,19"},
+  phil4_13:{t:"Ich vermag alles durch den, der mich mächtig macht.", q:"Philipper 4,13"}
+};
+
+const HANDLUNGEN = ["Raus an die Luft","Jemanden anrufen","Kalt duschen","20 Liegestütze",
+  "Handy in den anderen Raum","Laut beten","Aufräumen","Etwas essen und trinken","Schreiben","Licht anmachen"];
+
+/* ---------- Zustand ---------- */
+let S = {};
+let eintraege = [];
+let partner = null;   // {name, kontakt}
+
+/* Lügen-Bibliothek: was bei dieser Person tatsächlich wiederkommt */
+function meineLuegen(){
+  const z = {};
+  eintraege.forEach(e=>{ if(e.luege && e.luege!=="—") z[e.luege]=(z[e.luege]||0)+1; });
+  return Object.entries(z).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,4);
+}
+function meineAntworten(luege){
+  const gesehen = new Set(), raus = [];
+  eintraege.forEach(e=>{
+    if (e.luege === luege && e.wahrheit && !gesehen.has(e.wahrheit)){
+      gesehen.add(e.wahrheit); raus.push({t:e.wahrheit, q:e.quelle||""});
+    }
+  });
+  return raus.slice(0,2);
+}
+function wasHalfBisher(luege){
+  const z = {};
+  eintraege.forEach(e=>{ if(e.luege===luege && e.handlung) z[e.handlung]=(z[e.handlung]||0)+1; });
+  const s = Object.entries(z).sort((a,b)=>b[1]-a[1]);
+  return s.length && s[0][1] >= 2 ? s[0][0] : null;
+}
+
+/* Accountability */
+function nachrichtSenden(text){
+  if (!partner || !partner.kontakt) return;
+  const k = partner.kontakt.trim();
+  const url = k.includes("@")
+    ? `mailto:${encodeURIComponent(k)}?subject=${encodeURIComponent("Kurz")}&body=${encodeURIComponent(text)}`
+    : `sms:${k.replace(/\s/g,"")}${/iPhone|iPad|Mac/.test(navigator.userAgent)?"&":"?"}body=${encodeURIComponent(text)}`;
+  window.location.href = url;
+}
+function partnerKnopf(text, label){
+  if (!partner || !partner.kontakt) return "";
+  return `<button class="melden" id="melden">${label||("→ " + partner.name + " Bescheid geben")}</button>`;
+}
+function partnerKnopfAktiv(text){
+  const b = $("melden");
+  if (b) b.onclick = ()=>{ b.textContent = "gesendet"; nachrichtSenden(text); };
+}
+const $ = id => document.getElementById(id);
+const buehne = $("buehne"), weiterBtn = $("weiter"), skipBtn = $("ueberspringen"),
+      zurueckBtn = $("abbrechen"), eyebrow = $("eyebrow"), station = $("station");
+
+/* ---------- Ring ---------- */
+const knotenG = $("knoten");
+const R = 40;
+STATIONEN.forEach((name,i)=>{
+  const a = -Math.PI/2 + i*2*Math.PI/STATIONEN.length;
+  const g = document.createElementNS("http://www.w3.org/2000/svg","g");
+  g.setAttribute("class","knoten");
+  g.dataset.x = (Math.cos(a)*R).toFixed(2);
+  g.dataset.y = (Math.sin(a)*R).toFixed(2);
+  g.setAttribute("transform",`translate(${g.dataset.x},${g.dataset.y})`);
+  const c = document.createElementNS("http://www.w3.org/2000/svg","circle");
+  c.setAttribute("r",4); c.setAttribute("fill","currentColor"); c.setAttribute("fill-opacity",".3");
+  g.appendChild(c); knotenG.appendChild(g);
+});
+(function kreisbahn(){
+  const p = document.querySelector("#ring .kreis");
+  p.setAttribute("d",`M 0 -${R} A ${R} ${R} 0 1 1 -0.01 -${R}`);
+})();
+
+function ringSetzen(index, offen){
+  const knoten = [...knotenG.children];
+  knoten.forEach((g,i)=>{
+    const c = g.firstChild;
+    const aktiv = index !== null && i === index;
+    const erledigt = index !== null && i < index;
+    c.setAttribute("r", aktiv ? 6 : 4);
+    c.setAttribute("fill", aktiv ? "var(--akzent)" : "currentColor");
+    c.setAttribute("fill-opacity", aktiv ? "1" : erledigt ? ".65" : ".25");
+    if (offen){
+      const x = -50 + i*(100/(STATIONEN.length-1));
+      g.setAttribute("transform",`translate(${x},0)`);
+    } else {
+      g.setAttribute("transform",`translate(${g.dataset.x},${g.dataset.y})`);
+    }
+  });
+  document.querySelector("#ring .kreis").style.opacity = offen ? 0 : 1;
+  document.querySelector("#ring .linie").style.opacity = offen ? 1 : 0;
+}
+
+/* ---------- Ablauf ---------- */
+const ABLAEUFE = {
+  versuchung: ["atem","ausloeser","luege","wahrheit","aussprechen","handlung","timer","abschluss"],
+  gefallen:   ["gnade","wunde","luege","wahrheit","aussprechen","schritt","abschluss"],
+  frieden:    ["dank","staerken","abschluss"]
+};
+
+function start(){
+  S = {modus:null, schritt:0, ausloeser:[], luege:"", wahrheit:"", quelle:"", handlung:"", ausgesprochen:false};
+  document.body.dataset.phase = "dunkel";
+  ringSetzen(null,false);
+  eyebrow.textContent = "Kreislauf";
+  station.textContent = "Wo stehst du gerade?";
+  zurueckBtn.hidden = true; weiterBtn.hidden = true; skipBtn.hidden = true;
+  buehne.innerHTML = `
+    <div class="szene">
+      <h1>Was geschieht gerade in dir?</h1>
+      <div class="start-optionen">
+        <button data-modus="versuchung"><span class="punkt" style="background:var(--luege)"></span>
+          <span><b>Ich werde versucht</b><small>Der Kreislauf läuft gerade an</small></span></button>
+        <button data-modus="gefallen"><span class="punkt" style="background:#7A4A6B"></span>
+          <span><b>Ich bin schon gefallen</b><small>Zurück, ohne im Loch zu bleiben</small></span></button>
+        <button data-modus="frieden"><span class="punkt" style="background:var(--wahrheit)"></span>
+          <span><b>Ich habe Frieden</b><small>Jetzt ist die Zeit zu üben</small></span></button>
+      </div>
+    </div>`;
+  buehne.querySelectorAll("[data-modus]").forEach(b=>b.onclick=()=>{
+    S.modus = b.dataset.modus; S.schritt = 0; zeichnen();
+  });
+  skipBtn.hidden = false;
+  skipBtn.textContent = eintraege.length ? `Mein Weg · ${eintraege.length} Durchgänge` : "Mein Weg";
+  skipBtn.onclick = verlauf;
+}
+
+function zeichnen(){
+  const typ = ABLAEUFE[S.modus][S.schritt];
+  zurueckBtn.hidden = false;
+  zurueckBtn.textContent = S.schritt === 0 ? "Zurück" : "Schritt zurück";
+  zurueckBtn.onclick = ()=> S.schritt === 0 ? start() : (S.schritt--, zeichnen());
+  weiterBtn.hidden = false; weiterBtn.className = "weiter"; skipBtn.hidden = true;
+  SZENEN[typ]();
+}
+const naechster = ()=>{ S.schritt++; zeichnen(); };
+
+function setzen(eyebrowText, stationText, html, ringIndex, offen){
+  eyebrow.textContent = eyebrowText;
+  station.textContent = stationText;
+  ringSetzen(ringIndex, !!offen);
+  buehne.innerHTML = `<div class="szene">${html}</div>`;
+}
+function chipsBauen(werte, mehrfach, beiWahl){
+  return `<div class="chips">${werte.map((w,i)=>
+    `<button class="chip" data-i="${i}" aria-pressed="false">${w}</button>`).join("")}</div>`;
+}
+
+/* ---------- Szenen ---------- */
+const SZENEN = {
+
+atem(){
+  setzen("Schritt 1 · Anhalten","Der Kreislauf hält an",
+    `<h1>Erst atmen. <em>Dann entscheiden.</em></h1>
+     <p class="hinweis">Vier Sekunden ein, vier halten, sechs aus. Dreimal.</p>
+     <div class="atemfeld"><div class="atem" id="atemkreis">bereit</div></div>`, 0);
+  const kreis = $("atemkreis"); let runde = 0; let stop = false;
+  weiterBtn.textContent = "Weiter"; weiterBtn.disabled = true;
+  weiterBtn.onclick = ()=>{ stop = true; naechster(); };
+  skipBtn.hidden = false; skipBtn.textContent = "Atmung überspringen";
+  skipBtn.onclick = ()=>{ stop = true; naechster(); };
+  (function zyklus(){
+    if (stop || !document.body.contains(kreis)) return;
+    if (runde >= 3){ kreis.textContent = "gut"; weiterBtn.disabled = false; return; }
+    kreis.textContent = "einatmen"; kreis.classList.add("ein"); kreis.classList.remove("aus");
+    setTimeout(()=>{ if(stop) return; kreis.textContent = "halten";
+      setTimeout(()=>{ if(stop) return; kreis.textContent = "ausatmen";
+        kreis.classList.add("aus"); kreis.classList.remove("ein");
+        setTimeout(()=>{ runde++; zyklus(); },6000);
+      },4000);
+    },4000);
+  })();
+},
+
+ausloeser(){
+  setzen("Schritt 2 · Eingang","Was ist hereingekommen?",
+    `<h1>Was war der <em>Eingang</em>?</h1>
+     <p class="hinweis">Nicht die Sünde. Das, was kurz davor war.</p>
+     ${chipsBauen(AUSLOESER)}
+     <input type="text" id="frei" placeholder="oder eigenes Wort">`, 0);
+  const gewaehlt = new Set(S.ausloeser);
+  buehne.querySelectorAll(".chip").forEach(b=>{
+    if (gewaehlt.has(AUSLOESER[+b.dataset.i])) b.setAttribute("aria-pressed","true");
+    b.onclick = ()=>{
+      const w = AUSLOESER[+b.dataset.i];
+      const an = b.getAttribute("aria-pressed") === "true";
+      b.setAttribute("aria-pressed", String(!an));
+      an ? gewaehlt.delete(w) : gewaehlt.add(w);
+      pruefen();
+    };
+  });
+  const frei = $("frei"); frei.oninput = pruefen;
+  weiterBtn.textContent = "Weiter";
+  function pruefen(){ weiterBtn.disabled = gewaehlt.size === 0 && !frei.value.trim(); }
+  pruefen();
+  weiterBtn.onclick = ()=>{
+    S.ausloeser = [...gewaehlt]; if (frei.value.trim()) S.ausloeser.push(frei.value.trim());
+    naechster();
+  };
+},
+
+wunde(){
+  setzen("Schritt 2 · Wunde","Was war darunter?",
+    `<h1>Was hat gefehlt oder <em>wehgetan</em>?</h1>
+     <p class="hinweis">Der Fall war die Betäubung. Was sollte betäubt werden?</p>
+     <input type="text" id="frei" placeholder="z. B. Einsamkeit, Scham, Erschöpfung">`, 3);
+  const frei = $("frei");
+  weiterBtn.textContent = "Weiter"; weiterBtn.disabled = true;
+  frei.oninput = ()=> weiterBtn.disabled = !frei.value.trim();
+  weiterBtn.onclick = ()=>{ S.ausloeser = [frei.value.trim()]; naechster(); };
+},
+
+gnade(){
+  setzen("Zuerst","Kein Schuldenberg",
+    `<h1>Bevor du weitergehst.</h1>
+     <div class="satz">${VERSE.joh1_9.t}<span class="quelle">${VERSE.joh1_9.q}</span></div>
+     <p class="hinweis">Scham hält dich im Kreislauf. Bekennen bringt dich heraus.
+     Sag es Gott – in deinen eigenen Worten, jetzt.</p>`, null);
+  weiterBtn.textContent = "Ich habe es gesagt";
+  weiterBtn.onclick = naechster;
+},
+
+luege(){
+  const eigene = meineLuegen();
+  const allgemein = LUEGEN.map(l=>l.t).filter(t=>!eigene.some(([e])=>e===t));
+  setzen("Schritt 3 · Überzeugung","Die Lüge benennen",
+    `<h1>Was glaubst du gerade <em>über dich</em>?</h1>
+     <p class="hinweis">Der Gedanke unter dem Verlangen. Sag ihn so, wie er klingt.</p>
+     ${eigene.length ? `<div class="gruppe">Kommt bei dir wieder</div>
+       <div class="chips">${eigene.map(([t,n],i)=>
+         `<button class="chip eigen" data-eigen="${i}" aria-pressed="false">${t} · ${n}×</button>`).join("")}</div>
+       <div class="gruppe">Andere</div>` : ""}
+     <div class="chips">${allgemein.map((t,i)=>
+       `<button class="chip" data-i="${i}" aria-pressed="false">${t}</button>`).join("")}</div>
+     <input type="text" id="frei" placeholder="oder in deinen Worten">`, 1);
+  const frei = $("frei"); let gewaehlt = null;
+  const alle = [...buehne.querySelectorAll(".chip")];
+  alle.forEach(b=>{
+    b.onclick = ()=>{
+      alle.forEach(x=>x.setAttribute("aria-pressed","false"));
+      b.setAttribute("aria-pressed","true"); frei.value = "";
+      gewaehlt = b.dataset.eigen !== undefined ? eigene[+b.dataset.eigen][0] : allgemein[+b.dataset.i];
+      pruefen();
+    };
+  });
+  frei.oninput = ()=>{
+    if (frei.value.trim()){ alle.forEach(x=>x.setAttribute("aria-pressed","false")); gewaehlt = null; }
+    pruefen();
+  };
+  weiterBtn.textContent = "Weiter";
+  function pruefen(){ weiterBtn.disabled = !gewaehlt && !frei.value.trim(); }
+  pruefen();
+  weiterBtn.onclick = ()=>{
+    S.luege = gewaehlt || frei.value.trim();
+    const treffer = LUEGEN.find(l=>l.t === S.luege);
+    S.verseVorschlag = treffer ? treffer.v : ["r12_2","kor10_5","r8_1"];
+    naechster();
+  };
+},
+
+wahrheit(){
+  document.body.dataset.phase = "hell";
+  const ids = S.verseVorschlag || ["r12_2","kor10_5"];
+  const eigene = meineAntworten(S.luege);
+  setzen("Schritt 4 · Wahrheit","Der Kreislauf bricht auf",
+    `<div class="satz luege">„${S.luege}“<span class="quelle">Das ist die Lüge</span></div>
+     <h1>Was ist <em>wahr</em>?</h1>
+     ${eigene.length ? `<div class="gruppe">Was du beim letzten Mal dagegengestellt hast</div>
+       <div class="verse">${eigene.map((a,i)=>
+         `<button data-eigen="${i}" aria-pressed="false">${a.t}
+           <span class="quelle">${a.q || "deine Worte"}</span></button>`).join("")}</div>
+       <div class="gruppe">Oder neu</div>` : ""}
+     <div class="verse">
+       ${ids.map(id=>`<button data-v="${id}" aria-pressed="false">${VERSE[id].t}
+          <span class="quelle">${VERSE[id].q}</span></button>`).join("")}
+     </div>
+     <input type="text" id="frei" placeholder="oder eigene Wahrheit">`, 1, true);
+  const frei = $("frei"); let gewaehlt = null;
+  const alle = [...buehne.querySelectorAll(".verse button")];
+  alle.forEach(b=>{
+    b.onclick = ()=>{
+      alle.forEach(x=>x.setAttribute("aria-pressed","false"));
+      b.setAttribute("aria-pressed","true"); frei.value = "";
+      gewaehlt = b.dataset.eigen !== undefined
+        ? {t:eigene[+b.dataset.eigen].t, q:eigene[+b.dataset.eigen].q}
+        : {t:VERSE[b.dataset.v].t, q:VERSE[b.dataset.v].q};
+      pruefen();
+    };
+  });
+  frei.oninput = ()=>{
+    if (frei.value.trim()){ alle.forEach(x=>x.setAttribute("aria-pressed","false")); gewaehlt = null; }
+    pruefen();
+  };
+  weiterBtn.textContent = "Das stelle ich dagegen"; weiterBtn.className = "weiter stark";
+  function pruefen(){ weiterBtn.disabled = !gewaehlt && !frei.value.trim(); }
+  pruefen();
+  weiterBtn.onclick = ()=>{
+    if (gewaehlt){ S.wahrheit = gewaehlt.t; S.quelle = gewaehlt.q; }
+    else { S.wahrheit = frei.value.trim(); S.quelle = ""; }
+    naechster();
+  };
+},
+
+aussprechen(){
+  setzen("Schritt 5 · Gedanke","Laut, nicht nur gedacht",
+    `<h1>Sprich es <em>laut</em> aus.</h1>
+     <div class="satz">${S.wahrheit}${S.quelle?`<span class="quelle">${S.quelle}</span>`:""}</div>
+     <p class="hinweis">Laut gesprochen hörst du es selbst. Das ist der Punkt.</p>`, 2, true);
+  weiterBtn.textContent = "Ich habe es laut gesagt"; weiterBtn.className = "weiter stark";
+  weiterBtn.onclick = ()=>{ S.ausgesprochen = true; naechster(); };
+  skipBtn.hidden = false; skipBtn.textContent = "Ich kann gerade nicht laut sprechen";
+  skipBtn.onclick = naechster;
+},
+
+handlung(){
+  const half = wasHalfBisher(S.luege);
+  setzen("Schritt 6 · Handlung","Die Weggabelung",
+    `<h1>Was tust du <em>stattdessen</em> – in den nächsten zehn Minuten?</h1>
+     <p class="hinweis">${half
+       ? `Bei dieser Lüge hat dir bisher am meisten geholfen: <strong>${half}</strong>.`
+       : "Etwas Körperliches. Etwas, das den Ort oder die Haltung verändert."}</p>
+     ${chipsBauen(HANDLUNGEN)}
+     <input type="text" id="frei" placeholder="oder etwas anderes">
+     ${partnerKnopf()}`, 4, true);
+  partnerKnopfAktiv(`Ich stehe gerade an der Gabelung. Ich schaffe es, aber ich wollte, dass du es weisst.`);
+  const frei = $("frei"); let index = null;
+  buehne.querySelectorAll(".chip").forEach(b=>{
+    b.onclick = ()=>{
+      buehne.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed","false"));
+      b.setAttribute("aria-pressed","true"); index = +b.dataset.i; frei.value=""; pruefen();
+    };
+  });
+  frei.oninput = ()=>{ if(frei.value.trim()){buehne.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed","false")); index=null;} pruefen(); };
+  weiterBtn.textContent = "Jetzt anfangen"; weiterBtn.className = "weiter stark";
+  function pruefen(){ weiterBtn.disabled = index === null && !frei.value.trim(); }
+  pruefen();
+  weiterBtn.onclick = ()=>{ S.handlung = index !== null ? HANDLUNGEN[index] : frei.value.trim(); naechster(); };
+},
+
+schritt(){
+  setzen("Schritt 6 · Handlung","Der nächste kleine Schritt",
+    `<h1>Ein Schritt, <em>heute noch</em>.</h1>
+     <p class="hinweis">Klein genug, dass du ihn sicher tust. Zum Beispiel: einem Menschen sagen, was war.</p>
+     <input type="text" id="frei" placeholder="Mein nächster Schritt">
+     ${partnerKnopf()}`, 4, true);
+  partnerKnopfAktiv(`Ich bin gefallen. Ich sage es dir, damit es nicht im Dunkeln bleibt. Können wir reden?`);
+  const frei = $("frei");
+  weiterBtn.textContent = "Das nehme ich mir vor"; weiterBtn.className = "weiter stark"; weiterBtn.disabled = true;
+  frei.oninput = ()=> weiterBtn.disabled = !frei.value.trim();
+  weiterBtn.onclick = ()=>{ S.handlung = frei.value.trim(); naechster(); };
+},
+
+timer(){
+  setzen("Schritt 7 · Gewohnheit","Zehn Minuten",
+    `<h1>${S.handlung}</h1>
+     <div class="timer" id="uhr">10:00</div>
+     <p class="hinweis">Das Verlangen kommt in Wellen. Die meisten brechen innerhalb dieser Zeit.
+     Leg das Handy weg und fang an.</p>`, 6, true);
+  let rest = 600; const uhr = $("uhr");
+  const tick = setInterval(()=>{
+    if (!document.body.contains(uhr)){ clearInterval(tick); return; }
+    rest--;
+    uhr.textContent = `${String(Math.floor(rest/60)).padStart(2,"0")}:${String(rest%60).padStart(2,"0")}`;
+    if (rest <= 0){ clearInterval(tick); weiterBtn.textContent = "Geschafft"; }
+  },1000);
+  weiterBtn.textContent = "Ich bin durch"; weiterBtn.className = "weiter stark";
+  weiterBtn.onclick = ()=>{ clearInterval(tick); naechster(); };
+},
+
+dank(){
+  document.body.dataset.phase = "hell";
+  setzen("Im Frieden üben","Jetzt ist die beste Zeit",
+    `<h1>Wofür bist du heute <em>dankbar</em>?</h1>
+     <p class="hinweis">Der Kreislauf wird nicht im Sturm umgebaut, sondern bei ruhiger See.</p>
+     <input type="text" id="frei" placeholder="Drei Worte reichen">`, 6, true);
+  const frei = $("frei");
+  weiterBtn.textContent = "Weiter"; weiterBtn.className = "weiter stark"; weiterBtn.disabled = true;
+  frei.oninput = ()=> weiterBtn.disabled = !frei.value.trim();
+  weiterBtn.onclick = ()=>{ S.luege = "—"; S.handlung = frei.value.trim(); naechster(); };
+},
+
+staerken(){
+  const haeufig = topLuege();
+  const id = Object.keys(VERSE)[Math.floor(Math.random()*Object.keys(VERSE).length)];
+  setzen("Im Frieden üben","Vorrat anlegen",
+    `<h1>Deine Wahrheit für heute.</h1>
+     ${haeufig ? `<p class="hinweis">Die Lüge, die bei dir am häufigsten kommt: „${haeufig}“ –
+       lerne die Antwort darauf auswendig, bevor sie das nächste Mal kommt.</p>` : ""}
+     <div class="satz">${VERSE[id].t}<span class="quelle">${VERSE[id].q}</span></div>
+     <p class="hinweis">Dreimal laut lesen. Einmal aus dem Gedächtnis.</p>`, 6, true);
+  S.wahrheit = VERSE[id].t; S.quelle = VERSE[id].q;
+  weiterBtn.textContent = "Fertig"; weiterBtn.className = "weiter stark";
+  weiterBtn.onclick = naechster;
+},
+
+async abschluss(){
+  const eintrag = {
+    datum: Date.now(), modus: S.modus, ausloeser: S.ausloeser,
+    luege: S.luege, wahrheit: S.wahrheit, quelle: S.quelle, handlung: S.handlung
+  };
+  eintraege = [eintrag, ...eintraege].slice(0,200);
+  await Speicher.schreiben(K_EINTRAEGE, eintraege);
+
+  const tage = serie();
+  setzen("Gewohnheit","Der Weg wird breiter",
+    `<h1>Der Kreislauf ist heute <em>nicht</em> zu Ende gelaufen.</h1>
+     <div class="liste">
+       <div class="zeile"><span>Statt: „${S.luege}“</span></div>
+       <div class="zeile"><span>${S.wahrheit}</span><span>${S.quelle||""}</span></div>
+       <div class="zeile"><span>${S.handlung}</span><span>getan</span></div>
+     </div>
+     <p class="hinweis" style="margin-top:26px">
+       <span class="zahl">${eintraege.length}</span><br>
+       Durchgänge insgesamt${tage>1?` · ${tage} Tage in Folge`:""}. Jedes Mal wird die neue Spur tiefer.</p>`, 6, true);
+  weiterBtn.textContent = "Schließen"; weiterBtn.className = "weiter stark";
+  weiterBtn.onclick = start;
+  skipBtn.hidden = false; skipBtn.textContent = "Mein Weg ansehen"; skipBtn.onclick = verlauf;
+}
+};
+
+/* ---------- Verlauf ---------- */
+function topLuege(){
+  const zaehler = {};
+  eintraege.forEach(e=>{ if(e.luege && e.luege!=="—") zaehler[e.luege]=(zaehler[e.luege]||0)+1; });
+  const sortiert = Object.entries(zaehler).sort((a,b)=>b[1]-a[1]);
+  return sortiert.length ? sortiert[0][0] : null;
+}
+function serie(){
+  const tage = [...new Set(eintraege.map(e=>new Date(e.datum).toDateString()))];
+  let n = 0, d = new Date();
+  while (tage.includes(d.toDateString())){ n++; d.setDate(d.getDate()-1); }
+  return n;
+}
+function verlauf(){
+  document.body.dataset.phase = "dunkel";
+  const zaehler = {};
+  eintraege.forEach(e=>{ if(e.luege && e.luege!=="—") zaehler[e.luege]=(zaehler[e.luege]||0)+1; });
+  const sortiert = Object.entries(zaehler).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  const ausl = {};
+  eintraege.forEach(e=>(e.ausloeser||[]).forEach(a=>ausl[a]=(ausl[a]||0)+1));
+  const topAusl = Object.entries(ausl).sort((a,b)=>b[1]-a[1]).slice(0,5);
+
+  setzen("Mein Weg","Was sich wiederholt",
+    eintraege.length === 0
+      ? `<h1>Noch kein Durchgang.</h1><p class="hinweis">Sobald du den Kreislauf einmal durchgegangen bist, siehst du hier, welche Lügen bei dir wiederkommen und welche Auslöser sie bringen.</p>`
+      : `<p class="hinweis"><span class="zahl">${eintraege.length}</span> Durchgänge · ${serie()} Tage in Folge</p>
+         <h1 style="font-size:22px;margin-top:28px">Wiederkehrende Lügen</h1>
+         <div class="liste">${sortiert.map(([l,n])=>`<div class="zeile"><span>${l}</span><span>${n}×</span></div>`).join("")}</div>
+         ${topAusl.length?`<h1 style="font-size:22px;margin-top:30px">Häufigste Eingänge</h1>
+         <div class="liste">${topAusl.map(([a,n])=>`<div class="zeile"><span>${a}</span><span>${n}×</span></div>`).join("")}</div>`:""}`,
+    null, false);
+  buehne.querySelector(".szene").insertAdjacentHTML("beforeend",
+    `<button class="melden" id="partnerbtn" style="margin-top:30px">
+       ${partner && partner.kontakt ? `Partner: ${partner.name} ändern` : "+ Accountability-Partner festlegen"}
+     </button>`);
+  $("partnerbtn").onclick = partnerEinrichten;
+  zurueckBtn.hidden = false; zurueckBtn.textContent = "Zurück"; zurueckBtn.onclick = start;
+  weiterBtn.hidden = false; weiterBtn.className = "weiter"; weiterBtn.disabled = false;
+  weiterBtn.textContent = "Zum Start"; weiterBtn.onclick = start;
+  skipBtn.hidden = eintraege.length === 0;
+  skipBtn.textContent = "Alle Einträge löschen";
+  skipBtn.onclick = async ()=>{
+    if (confirm("Alle gespeicherten Durchgänge löschen?")){ eintraege = []; await Speicher.schreiben(K_EINTRAEGE, []); verlauf(); }
+  };
+}
+
+function partnerEinrichten(){
+  document.body.dataset.phase = "dunkel";
+  setzen("Mein Weg","Ein Mensch, der es weiss",
+    `<h1>Wer darf es <em>erfahren</em>?</h1>
+     <p class="hinweis">Eine Person, die du im Moment der Versuchung mit einem Tippen erreichst.
+     Die Nachricht ist vorgeschrieben – du musst nichts formulieren, wenn es schwer ist.
+     Nummer für SMS, oder E-Mail-Adresse.</p>
+     <input type="text" id="pname" placeholder="Name" value="${partner?partner.name:""}">
+     <input type="text" id="pkontakt" placeholder="+41 79 … oder name@mail.ch" value="${partner?partner.kontakt:""}">
+     <p class="hinweis" style="margin-top:20px">Bleibt nur auf diesem Gerät.
+     Die App verschickt nichts von allein – sie öffnet nur deine Nachrichten-App mit fertigem Text.</p>`,
+    null, false);
+  const n = $("pname"), k = $("pkontakt");
+  zurueckBtn.hidden = false; zurueckBtn.textContent = "Zurück"; zurueckBtn.onclick = verlauf;
+  weiterBtn.hidden = false; weiterBtn.className = "weiter"; weiterBtn.textContent = "Speichern";
+  const pruefen = ()=> weiterBtn.disabled = !n.value.trim() || !k.value.trim();
+  n.oninput = k.oninput = pruefen; pruefen();
+  weiterBtn.onclick = async ()=>{
+    partner = {name:n.value.trim(), kontakt:k.value.trim()};
+    await Speicher.schreiben(K_PARTNER, partner);
+    verlauf();
+  };
+  skipBtn.hidden = !partner;
+  skipBtn.textContent = "Partner entfernen";
+  skipBtn.onclick = async ()=>{ partner = null; await Speicher.schreiben(K_PARTNER, null); verlauf(); };
+}
+
+/* ---------- Los ---------- */
+(async ()=>{
+  eintraege = await Speicher.lesen(K_EINTRAEGE, []);
+  partner   = await Speicher.lesen(K_PARTNER, null);
+  start();
+})();
+</script>
+</body>
+</html>
